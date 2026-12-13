@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import emailjs from "@emailjs/browser";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -34,7 +35,7 @@ export interface ContactProps {
   profile?: ContactProfile;
 }
 
-type SubmissionStatus = "idle" | "submitting" | "sent";
+type SubmissionStatus = "idle" | "submitting" | "sent" | "error";
 
 const INITIAL_FORM: ContactFormValues = {
   nombre: "",
@@ -42,6 +43,11 @@ const INITIAL_FORM: ContactFormValues = {
   asunto: "",
   mensaje: "",
 };
+
+// Credenciales EmailJS
+const EMAILJS_SERVICE_ID = "service_mmv9b8b";
+const EMAILJS_TEMPLATE_ID = "template_w5pdfej";
+const EMAILJS_PUBLIC_KEY = "gpNikvvdbYnqQmxnr";
 
 export function Contact({ profile = perfil }: ContactProps) {
   const [formValues, setFormValues] = useState<ContactFormValues>(INITIAL_FORM);
@@ -55,15 +61,36 @@ export function Contact({ profile = perfil }: ContactProps) {
     setFormValues((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ): Promise<void> => {
     event.preventDefault();
     if (status === "submitting") return;
 
     setStatus("submitting");
-    window.setTimeout(() => {
+
+    const templateParams = {
+      name: formValues.nombre,
+      email: formValues.email,
+      subject: formValues.asunto,
+      message: formValues.mensaje,
+    };
+
+    try {
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        templateParams,
+        EMAILJS_PUBLIC_KEY
+      );
       setStatus("sent");
       setFormValues(INITIAL_FORM);
-    }, 900);
+      window.setTimeout(() => setStatus("idle"), 5000);
+    } catch (error) {
+      console.error("Error al enviar el mensaje:", error);
+      setStatus("error");
+      window.setTimeout(() => setStatus("idle"), 5000);
+    }
   };
 
   const handleCopyEmail = async (): Promise<void> => {
@@ -320,16 +347,29 @@ export function Contact({ profile = perfil }: ContactProps) {
                   )}
                 </motion.button>
 
-                <AnimatePresence>
+                <AnimatePresence mode="wait">
                   {status === "sent" && (
                     <motion.p
+                      key="sent"
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       className="inline-flex items-center gap-2 text-sm font-medium text-emerald-400"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Mensaje preparado correctamente.</span>
+                      <span>¡Mensaje enviado con éxito!</span>
+                    </motion.p>
+                  )}
+                  {status === "error" && (
+                    <motion.p
+                      key="error"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      className="inline-flex items-center gap-2 text-sm font-medium text-red-400"
+                    >
+                      <span aria-hidden="true">⚠️</span>
+                      <span>Hubo un error. Intenta de nuevo.</span>
                     </motion.p>
                   )}
                 </AnimatePresence>
